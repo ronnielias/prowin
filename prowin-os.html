@@ -1,0 +1,1072 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>ProWin OS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#1C1C1E;
+    --ink-soft: rgba(28,28,30,0.62);
+    --glass-bg: rgba(255,255,255,0.40);
+    --glass-border: rgba(255,255,255,0.55);
+    --glass-shadow: rgba(10,8,24,0.38);
+    --accent:#6C5CE7;
+    --accent-soft: rgba(108,92,231,0.20);
+    --danger:#E5484D;
+  }
+
+  *{ box-sizing:border-box; }
+
+  html,body{
+    margin:0; height:100%; overflow:hidden;
+    font-family:'Inter', system-ui, sans-serif;
+    color:var(--ink);
+    -webkit-font-smoothing:antialiased;
+  }
+
+  button{ font-family:inherit; }
+  button:focus-visible, input:focus-visible, .file-item:focus-visible, .icon:focus-visible{
+    outline:2px solid var(--accent); outline-offset:2px;
+  }
+
+  body.high-contrast{ --ink:#000; --ink-soft:rgba(0,0,0,0.78); }
+  body.high-contrast .glass, body.high-contrast .taskbar{
+    background:rgba(255,255,255,0.88) !important;
+    border-color:rgba(0,0,0,0.35) !important;
+  }
+
+  /* ---------- Fondo animado ---------- */
+  .desktop{
+    position:relative; width:100vw; height:100vh; overflow:hidden;
+    background-color:#14141C;
+    background-image:
+      radial-gradient(circle at 20% 25%, rgba(91,95,239,0.55), transparent 45%),
+      radial-gradient(circle at 80% 15%, rgba(236,95,168,0.50), transparent 45%),
+      radial-gradient(circle at 72% 78%, rgba(56,182,255,0.50), transparent 50%),
+      radial-gradient(circle at 22% 82%, rgba(47,209,198,0.45), transparent 50%);
+    background-size:200% 200%;
+    animation: driftBg 34s ease-in-out infinite alternate;
+    transition: filter .15s ease;
+  }
+  @keyframes driftBg{
+    from{ background-position:0% 0%, 100% 0%, 100% 100%, 0% 100%; }
+    to  { background-position:22% 14%, 78% 10%, 84% 88%, 16% 86%; }
+  }
+  @media (prefers-reduced-motion: reduce){ .desktop{ animation:none; } }
+  .desktop.no-anim{ animation:none !important; }
+
+  .glass{
+    background:linear-gradient(150deg, rgba(255,255,255,0.48), rgba(255,255,255,0.16));
+    -webkit-backdrop-filter: blur(22px) saturate(180%);
+    backdrop-filter: blur(22px) saturate(180%);
+    border:1px solid var(--glass-border);
+    box-shadow:0 12px 34px var(--glass-shadow), inset 0 1px 0 rgba(255,255,255,0.55);
+  }
+
+  .watermark{
+    position:fixed; bottom:64px; right:14px; z-index:5; pointer-events:none;
+    font-size:11px; color:rgba(255,255,255,0.55); text-shadow:0 1px 2px rgba(0,0,0,.35);
+  }
+
+  /* ---------- Iconos del escritorio ---------- */
+  .icons{
+    position:absolute; top:24px; left:22px; z-index:1;
+    display:flex; flex-direction:column; gap:22px;
+    transition:opacity .3s ease;
+  }
+  .icons.flash{ opacity:.35; }
+  .icon{
+    display:flex; flex-direction:column; align-items:center; gap:7px;
+    width:78px; background:none; border:none; cursor:pointer;
+  }
+  .icon-tile{
+    width:54px; height:54px; border-radius:15px;
+    display:flex; align-items:center; justify-content:center;
+    transition:transform .15s ease;
+  }
+  .icon:hover .icon-tile{ transform:translateY(-2px); }
+  .icon-tile svg{ width:25px; height:25px; color:var(--ink); }
+  .icon span.label{
+    font-size:12px; font-weight:500; color:#fff;
+    text-shadow:0 1px 3px rgba(0,0,0,.45);
+  }
+
+  /* ---------- Ventanas ---------- */
+  .window{
+    position:absolute; display:none; flex-direction:column;
+    border-radius:20px; overflow:hidden; width:340px; min-width:260px;
+  }
+  .window.opening{ animation:glassIn .22s ease-out; }
+  @keyframes glassIn{ from{ opacity:0; transform:scale(.95) translateY(8px);} to{ opacity:1; transform:none; } }
+
+  .title-bar{
+    padding:11px 10px 11px 16px; flex-shrink:0;
+    display:flex; align-items:center; justify-content:space-between;
+    font-weight:600; font-size:13.5px; color:var(--ink);
+    cursor:grab; user-select:none; touch-action:none;
+    border-bottom:1px solid rgba(255,255,255,0.35);
+  }
+  .title-bar:active{ cursor:grabbing; }
+  .window.maximized .title-bar{ cursor:default; }
+  .win-controls{ display:flex; gap:6px; }
+  .win-controls button{
+    width:24px; height:24px; border-radius:50%; border:1px solid rgba(28,28,30,0.15);
+    background:rgba(255,255,255,0.5); font-size:13px; line-height:1;
+    cursor:pointer; padding:0; color:var(--ink);
+    display:flex; align-items:center; justify-content:center;
+  }
+  .win-controls button:hover{ background:rgba(255,255,255,0.78); }
+  .win-controls button.close:hover{ background:var(--danger); color:#fff; border-color:var(--danger); }
+
+  .window-body{ display:flex; flex-direction:column; min-height:0; flex:1; }
+
+  /* Notas */
+  #notepad-text{
+    flex:1; border:none; resize:none; outline:none;
+    padding:16px 18px; font-family:'Inter', sans-serif; font-size:14px;
+    line-height:1.7; color:var(--ink); background:rgba(255,255,255,0.22);
+    min-height:220px;
+  }
+  #notepad-text::placeholder{ color:var(--ink-soft); }
+
+  /* Documentos */
+  .breadcrumb{
+    display:flex; flex-wrap:wrap; align-items:center; gap:3px;
+    padding:9px 14px; font-size:12px; color:var(--ink-soft);
+    border-bottom:1px solid rgba(255,255,255,0.35);
+  }
+  .breadcrumb button{
+    background:none; border:none; cursor:pointer; padding:0;
+    color:var(--accent); font-family:inherit; font-size:12px; font-weight:500;
+  }
+  .breadcrumb button:disabled{ color:var(--ink-soft); cursor:default; font-weight:600; }
+  .file-grid{
+    display:grid; grid-template-columns:repeat(auto-fill, 76px); gap:12px;
+    padding:14px; overflow:auto; min-height:160px; flex:1;
+  }
+  .file-item{
+    display:flex; flex-direction:column; align-items:center; gap:6px;
+    background:none; border:none; cursor:pointer; width:76px; color:var(--ink); font-size:11px;
+  }
+  .file-tile{
+    width:44px; height:44px; border-radius:12px;
+    background:rgba(255,255,255,0.45); border:1px solid rgba(255,255,255,0.55);
+    display:flex; align-items:center; justify-content:center;
+  }
+  .file-tile svg{ width:20px; height:20px; color:var(--accent); }
+  .file-item span{ text-align:center; word-break:break-word; }
+  .doc-preview{
+    display:none; border-top:1px solid rgba(255,255,255,0.35); flex-shrink:0;
+    padding:10px 16px; font-size:13px; background:rgba(255,255,255,0.28);
+    max-height:130px; overflow:auto;
+  }
+  .doc-preview.open{ display:block; }
+
+  /* Calculadora */
+  .calc{ display:flex; flex-direction:column; flex:1; padding:14px; gap:10px; }
+  #calc-display{
+    width:100%; box-sizing:border-box; text-align:right; font-size:26px; font-weight:600;
+    padding:14px 12px; border-radius:12px; border:1px solid rgba(255,255,255,0.5);
+    background:rgba(255,255,255,0.4); color:var(--ink); font-family:'Inter', sans-serif;
+  }
+  .calc-grid{ display:grid; grid-template-columns:repeat(4,1fr); gap:8px; flex:1; }
+  .calc-grid button{
+    border:none; border-radius:12px; background:rgba(255,255,255,0.42);
+    font-size:16px; font-weight:600; color:var(--ink); cursor:pointer;
+  }
+  .calc-grid button:hover{ background:rgba(255,255,255,0.65); }
+  .calc-grid button.op{ background:var(--accent-soft); color:var(--accent); }
+  .calc-grid button.zero{ grid-column:span 2; }
+
+  /* Configuración */
+  .settings{ padding:18px; display:flex; flex-direction:column; gap:16px; overflow:auto; }
+  .settings h3{ margin:0; font-size:14px; }
+  .settings p.hint{ margin:0; font-size:12px; color:var(--ink-soft); }
+  .swatches{ display:flex; gap:10px; }
+  .swatch{
+    width:30px; height:30px; border-radius:50%; border:2px solid transparent;
+    cursor:pointer; padding:0;
+  }
+  .swatch.selected{ border-color:var(--ink); }
+  .toggle-row{
+    display:flex; align-items:center; justify-content:space-between;
+    font-size:13px; padding:10px 0; border-top:1px solid rgba(255,255,255,0.35);
+  }
+  .toggle-row input{ width:38px; height:20px; }
+
+  /* Papelera */
+  .trash-empty{
+    flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    gap:10px; padding:30px; text-align:center; color:var(--ink-soft);
+  }
+  .trash-empty svg{ width:52px; height:52px; color:var(--ink-soft); }
+  .trash-empty p{ margin:0; font-size:13px; }
+
+  /* ---------- Barra de tareas ---------- */
+  .taskbar{
+    position:fixed; left:0; right:0; bottom:0; height:54px; z-index:9999;
+    display:flex; align-items:center; justify-content:space-between; padding:0 12px;
+    background:linear-gradient(180deg, rgba(255,255,255,0.42), rgba(255,255,255,0.22));
+    -webkit-backdrop-filter: blur(26px) saturate(180%);
+    backdrop-filter: blur(26px) saturate(180%);
+    border-top:1px solid rgba(255,255,255,0.5);
+    box-shadow:0 -8px 26px rgba(10,8,24,0.28), inset 0 1px 0 rgba(255,255,255,0.5);
+  }
+  .taskbar-center{ display:flex; align-items:center; gap:4px; }
+  .taskbar-tray{ display:flex; align-items:center; gap:4px; }
+  .tbar-btn{
+    display:flex; align-items:center; gap:6px; height:40px; padding:0 10px;
+    border-radius:10px; background:none; border:none; cursor:pointer; color:var(--ink);
+  }
+  .tbar-btn:hover{ background:rgba(255,255,255,0.3); }
+  .tbar-btn svg{ width:18px; height:18px; flex-shrink:0; }
+  #start-btn{ width:40px; padding:0; justify-content:center; }
+  #search-btn span{ font-size:13px; }
+  .taskbar-apps{ display:flex; gap:2px; margin-left:6px; }
+  .tbar-app{
+    width:40px; height:40px; border-radius:10px; position:relative;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    background:none; border:none; cursor:pointer;
+  }
+  .tbar-app:hover{ background:rgba(255,255,255,0.3); }
+  .tbar-app svg{ width:19px; height:19px; color:var(--ink); }
+  .tbar-app .indicator{
+    position:absolute; bottom:3px; left:50%; transform:translateX(-50%);
+    width:4px; height:3px; border-radius:2px; background:transparent;
+  }
+  .tbar-app .indicator.open{ background:rgba(28,28,30,0.35); width:14px; }
+  .tbar-app .indicator.active{ background:var(--accent); }
+  .tray-icons{ display:flex; gap:5px; align-items:center; }
+  .tray-icons svg{ width:15px; height:15px; }
+  .clock-btn{ flex-direction:column; align-items:flex-end; line-height:1.2; padding:4px 10px; }
+  #clock{ font-weight:600; font-size:13px; }
+  #date-mini{ font-size:11px; color:var(--ink-soft); }
+
+  /* Flyouts */
+  .flyout{
+    position:fixed; bottom:64px; right:12px; width:270px; border-radius:16px;
+    padding:16px; z-index:10000; display:none;
+  }
+  .flyout.open{ display:block; }
+  .flyout h4{ margin:0 0 12px; font-size:13px; }
+  .qs-row{ display:flex; align-items:center; justify-content:space-between; padding:8px 0; font-size:13px; }
+  .qs-row input[type="range"]{ width:130px; }
+  .qs-toggle{
+    border:none; border-radius:20px; padding:6px 12px; font-size:12px; cursor:pointer;
+    background:var(--accent); color:#fff;
+  }
+  .qs-toggle.off{ background:rgba(28,28,30,0.15); color:var(--ink); }
+  .cal-heading{ font-size:14px; font-weight:600; margin-bottom:10px; }
+  .cal-grid{ display:grid; grid-template-columns:repeat(7,1fr); gap:4px; font-size:11px; text-align:center; }
+  .cal-grid .dow{ color:var(--ink-soft); font-weight:600; }
+  .cal-grid .day{ padding:5px 0; border-radius:6px; }
+  .cal-grid .day.today{ background:var(--accent); color:#fff; font-weight:600; }
+  .cal-empty{ font-size:12px; color:var(--ink-soft); margin:12px 0 0; border-top:1px solid rgba(255,255,255,0.35); padding-top:10px; }
+
+  /* ---------- Menú de inicio ---------- */
+  .start-menu{
+    position:fixed; bottom:66px; left:50%; transform:translateX(-50%);
+    width:420px; max-width:92vw; border-radius:20px; padding:18px;
+    z-index:10000; display:none;
+  }
+  .start-menu.open{ display:block; }
+  .sm-header{ display:flex; align-items:center; gap:8px; font-weight:600; font-size:14px; }
+  .sm-header svg{ width:20px; height:20px; }
+  .sm-search{
+    display:flex; align-items:center; gap:8px; background:rgba(255,255,255,0.35);
+    border:1px solid rgba(255,255,255,0.5); border-radius:10px; padding:9px 12px; margin:12px 0 16px;
+  }
+  .sm-search svg{ width:16px; height:16px; color:var(--ink-soft); flex-shrink:0; }
+  .sm-search input{ border:none; background:none; outline:none; font-size:13px; color:var(--ink); flex:1; font-family:inherit; }
+  .sm-search input::placeholder{ color:var(--ink-soft); }
+  .sm-label{ font-size:12px; color:var(--ink-soft); font-weight:500; margin:0 2px 8px; }
+  .sm-grid{ display:flex; flex-wrap:wrap; gap:6px; justify-content:flex-start; min-height:70px; }
+  .sm-app{
+    display:flex; flex-direction:column; align-items:center; gap:6px; width:68px;
+    background:none; border:none; cursor:pointer; padding:8px 4px; border-radius:12px;
+  }
+  .sm-app:hover{ background:rgba(255,255,255,0.28); }
+  .sm-app .tile{
+    width:40px; height:40px; border-radius:10px; background:rgba(255,255,255,0.5);
+    display:flex; align-items:center; justify-content:center;
+  }
+  .sm-app svg{ width:19px; height:19px; color:var(--ink); }
+  .sm-app span{ font-size:11px; color:var(--ink); text-align:center; }
+  .sm-app.hidden{ display:none; }
+  .sm-empty{ font-size:12px; color:var(--ink-soft); padding:10px 4px; }
+  .sm-footer{
+    display:flex; align-items:center; justify-content:space-between; margin-top:16px;
+    padding-top:14px; border-top:1px solid rgba(255,255,255,0.35);
+  }
+  .sm-user{ display:flex; align-items:center; gap:8px; font-size:13px; font-weight:500; }
+  .avatar{
+    width:28px; height:28px; border-radius:50%; background:var(--accent); color:#fff;
+    display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:600;
+  }
+  .sm-power{
+    width:36px; height:36px; border-radius:50%; background:rgba(255,255,255,0.4); border:none;
+    cursor:pointer; display:flex; align-items:center; justify-content:center; color:var(--ink);
+  }
+  .sm-power:hover{ background:rgba(255,255,255,0.65); }
+  .sm-power svg{ width:17px; height:17px; }
+  .power-popup{
+    position:absolute; bottom:44px; right:0; width:150px; border-radius:12px;
+    padding:6px; display:none; z-index:10001;
+  }
+  .power-popup.open{ display:block; }
+  .power-popup button{
+    width:100%; text-align:left; background:none; border:none; border-radius:8px;
+    padding:9px 10px; font-size:13px; cursor:pointer; color:var(--ink);
+  }
+  .power-popup button:hover{ background:var(--accent-soft); }
+
+  /* Menú contextual */
+  .context-menu{
+    position:fixed; width:220px; border-radius:12px; padding:6px; z-index:10000; display:none;
+  }
+  .context-menu.open{ display:block; }
+  .context-menu button{
+    width:100%; text-align:left; background:none; border:none; border-radius:8px;
+    padding:9px 10px; font-size:13px; cursor:pointer; color:var(--ink);
+  }
+  .context-menu button:hover{ background:var(--accent-soft); }
+  .context-menu hr{ border:none; border-top:1px solid rgba(28,28,30,0.12); margin:4px 2px; }
+
+  /* Apagado */
+  #power-overlay{
+    position:fixed; inset:0; background:#000; color:#fff; z-index:20000;
+    display:none; align-items:center; justify-content:center; flex-direction:column; gap:16px;
+    text-align:center; padding:20px;
+  }
+  #power-overlay.show{ display:flex; }
+  #power-overlay p{ font-size:16px; max-width:320px; margin:0; }
+  #power-overlay button{
+    background:rgba(255,255,255,0.15); border:1px solid rgba(255,255,255,0.4); color:#fff;
+    padding:10px 18px; border-radius:10px; cursor:pointer; font-size:13px; display:none;
+  }
+  #power-overlay button:hover{ background:rgba(255,255,255,0.25); }
+
+  @media (max-width:640px){
+    .icons{ top:20px; left:14px; gap:16px; }
+    .icon{ width:66px; }
+    .window{ width:92vw !important; }
+    #search-btn span{ display:none; }
+    .start-menu{ padding:14px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="desktop" id="desktop">
+
+  <!-- Iconos del escritorio -->
+  <div class="icons" id="icons">
+    <button class="icon" id="icon-documentos" aria-label="Abrir Explorador de archivos">
+      <div class="icon-tile glass">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/></svg>
+      </div>
+      <span class="label">Explorador</span>
+    </button>
+
+    <button class="icon" id="icon-notas" aria-label="Abrir Notas">
+      <div class="icon-tile glass">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l3 3v15H6z"/><path d="M15 3v3h3"/><path d="M9 11h6M9 14h6M9 17h4"/></svg>
+      </div>
+      <span class="label">Notas</span>
+    </button>
+
+    <button class="icon" id="icon-papelera" aria-label="Abrir Papelera de reciclaje">
+      <div class="icon-tile glass">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>
+      </div>
+      <span class="label">Papelera</span>
+    </button>
+  </div>
+
+  <!-- Ventana: Notas -->
+  <div class="window glass" id="win-notas" role="dialog" aria-label="Notas">
+    <div class="title-bar" data-win="notas">
+      <span>Notas</span>
+      <div class="win-controls">
+        <button aria-label="Minimizar" data-action="min" data-win="notas">–</button>
+        <button aria-label="Maximizar" data-action="max" data-win="notas" id="max-notas"><svg viewBox="0 0 12 12" width="10" height="10"><rect x="1" y="1" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.3"/></svg></button>
+        <button class="close" aria-label="Cerrar" data-action="close" data-win="notas">×</button>
+      </div>
+    </div>
+    <div class="window-body">
+      <textarea id="notepad-text" placeholder="Escribe algo…" aria-label="Área de notas"></textarea>
+    </div>
+  </div>
+
+  <!-- Ventana: Documentos -->
+  <div class="window glass" id="win-documentos" role="dialog" aria-label="Explorador de archivos" style="width:380px;">
+    <div class="title-bar" data-win="documentos">
+      <span>Explorador de archivos</span>
+      <div class="win-controls">
+        <button aria-label="Minimizar" data-action="min" data-win="documentos">–</button>
+        <button aria-label="Maximizar" data-action="max" data-win="documentos" id="max-documentos"><svg viewBox="0 0 12 12" width="10" height="10"><rect x="1" y="1" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.3"/></svg></button>
+        <button class="close" aria-label="Cerrar" data-action="close" data-win="documentos">×</button>
+      </div>
+    </div>
+    <div class="window-body">
+      <div class="breadcrumb" id="breadcrumb"></div>
+      <div class="file-grid" id="file-grid"></div>
+      <div class="doc-preview" id="doc-preview"></div>
+    </div>
+  </div>
+
+  <!-- Ventana: Calculadora -->
+  <div class="window glass" id="win-calculadora" role="dialog" aria-label="Calculadora" style="width:280px;">
+    <div class="title-bar" data-win="calculadora">
+      <span>Calculadora</span>
+      <div class="win-controls">
+        <button aria-label="Minimizar" data-action="min" data-win="calculadora">–</button>
+        <button aria-label="Maximizar" data-action="max" data-win="calculadora" id="max-calculadora"><svg viewBox="0 0 12 12" width="10" height="10"><rect x="1" y="1" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.3"/></svg></button>
+        <button class="close" aria-label="Cerrar" data-action="close" data-win="calculadora">×</button>
+      </div>
+    </div>
+    <div class="window-body">
+      <div class="calc">
+        <input type="text" id="calc-display" readonly value="0" aria-label="Resultado">
+        <div class="calc-grid" id="calc-grid">
+          <button data-val="C">C</button><button data-val="⌫">⌫</button><button data-val="%">%</button><button class="op" data-val="/">÷</button>
+          <button data-val="7">7</button><button data-val="8">8</button><button data-val="9">9</button><button class="op" data-val="*">×</button>
+          <button data-val="4">4</button><button data-val="5">5</button><button data-val="6">6</button><button class="op" data-val="-">−</button>
+          <button data-val="1">1</button><button data-val="2">2</button><button data-val="3">3</button><button class="op" data-val="+">+</button>
+          <button class="zero" data-val="0">0</button><button data-val=".">.</button><button class="op" data-val="=">=</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Ventana: Configuración -->
+  <div class="window glass" id="win-configuracion" role="dialog" aria-label="Configuración" style="width:320px;">
+    <div class="title-bar" data-win="configuracion">
+      <span>Configuración</span>
+      <div class="win-controls">
+        <button aria-label="Minimizar" data-action="min" data-win="configuracion">–</button>
+        <button aria-label="Maximizar" data-action="max" data-win="configuracion" id="max-configuracion"><svg viewBox="0 0 12 12" width="10" height="10"><rect x="1" y="1" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.3"/></svg></button>
+        <button class="close" aria-label="Cerrar" data-action="close" data-win="configuracion">×</button>
+      </div>
+    </div>
+    <div class="window-body">
+      <div class="settings">
+        <div>
+          <h3>Color de acento</h3>
+          <p class="hint">Cambia el color de resaltado de ProWin OS.</p>
+          <div class="swatches" id="accent-swatches"></div>
+        </div>
+        <label class="toggle-row"><span>Fondo animado</span><input type="checkbox" id="toggle-anim" checked></label>
+        <label class="toggle-row"><span>Alto contraste</span><input type="checkbox" id="toggle-contrast"></label>
+      </div>
+    </div>
+  </div>
+
+  <!-- Ventana: Papelera -->
+  <div class="window glass" id="win-papelera" role="dialog" aria-label="Papelera de reciclaje" style="width:300px;">
+    <div class="title-bar" data-win="papelera">
+      <span>Papelera de reciclaje</span>
+      <div class="win-controls">
+        <button aria-label="Minimizar" data-action="min" data-win="papelera">–</button>
+        <button aria-label="Maximizar" data-action="max" data-win="papelera" id="max-papelera"><svg viewBox="0 0 12 12" width="10" height="10"><rect x="1" y="1" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.3"/></svg></button>
+        <button class="close" aria-label="Cerrar" data-action="close" data-win="papelera">×</button>
+      </div>
+    </div>
+    <div class="window-body">
+      <div class="trash-empty">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/></svg>
+        <p>La papelera está vacía.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="watermark">ProWin OS · compilación 1.0</div>
+</div>
+
+<!-- Menú de inicio -->
+<div class="start-menu glass" id="start-menu">
+  <div class="sm-header">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="12" height="12" rx="4" fill="rgba(28,28,30,0.85)"/><rect x="9" y="9" width="12" height="12" rx="4" fill="#6C5CE7" opacity="0.92"/></svg>
+    <span>ProWin OS</span>
+  </div>
+  <div class="sm-search">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.6" y2="16.6"/></svg>
+    <input type="text" id="start-search" placeholder="Escribe para buscar aplicaciones" aria-label="Buscar aplicaciones">
+  </div>
+  <div class="sm-label">Anclado</div>
+  <div class="sm-grid" id="sm-grid"></div>
+  <div class="sm-footer">
+    <div class="sm-user"><div class="avatar">U</div><span>Usuario</span></div>
+    <div style="position:relative;">
+      <button class="sm-power" id="power-btn" aria-haspopup="true" aria-expanded="false" aria-label="Opciones de energía">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v8"/><path d="M7 6a8 8 0 1 0 10 0"/></svg>
+      </button>
+      <div class="power-popup glass" id="power-popup">
+        <button id="power-sleep">Suspender</button>
+        <button id="power-restart">Reiniciar</button>
+        <button id="power-off">Apagar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Panel de configuración rápida -->
+<div class="flyout glass" id="tray-flyout">
+  <h4>Configuración rápida</h4>
+  <div class="qs-row"><span>Wi-Fi</span><button class="qs-toggle" id="wifi-toggle">Activado</button></div>
+  <div class="qs-row"><span>Volumen</span><input type="range" id="volume-range" min="0" max="100" value="70"></div>
+  <div class="qs-row"><span>Brillo</span><input type="range" id="brightness-range" min="60" max="140" value="100"></div>
+  <div class="qs-row"><span>Batería</span><span>82% · con energía</span></div>
+</div>
+
+<!-- Panel de calendario -->
+<div class="flyout glass" id="calendar-flyout">
+  <div class="cal-heading" id="cal-heading"></div>
+  <div class="cal-grid" id="cal-grid"></div>
+  <p class="cal-empty">No tienes notificaciones nuevas.</p>
+</div>
+
+<!-- Menú contextual del escritorio -->
+<div class="context-menu glass" id="context-menu">
+  <button id="ctx-refresh">Actualizar</button>
+  <button id="ctx-newfile">Nuevo documento de texto</button>
+  <hr>
+  <button id="ctx-personalize">Personalizar</button>
+</div>
+
+<!-- Barra de tareas -->
+<div class="taskbar">
+  <div class="taskbar-center">
+    <button class="tbar-btn" id="start-btn" aria-haspopup="true" aria-expanded="false" aria-label="Inicio">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="3" fill="currentColor"/><rect x="13" y="3" width="8" height="8" rx="3" fill="currentColor"/><rect x="3" y="13" width="8" height="8" rx="3" fill="currentColor"/><rect x="13" y="13" width="8" height="8" rx="3" fill="currentColor"/></svg>
+    </button>
+    <button class="tbar-btn" id="search-btn" aria-label="Buscar">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.6" y2="16.6"/></svg>
+      <span>Buscar</span>
+    </button>
+    <div class="taskbar-apps" id="taskbar-apps"></div>
+  </div>
+  <div class="taskbar-tray">
+    <button class="tbar-btn" id="tray-btn" aria-label="Configuración rápida">
+      <div class="tray-icons">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9a15 15 0 0 1 18 0"/><path d="M6.5 13a10 10 0 0 1 11 0"/><path d="M10 17a5 5 0 0 1 4 0"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="8" width="18" height="8" rx="2"/><line x1="22" y1="11" x2="22" y2="13"/></svg>
+      </div>
+    </button>
+    <button class="tbar-btn clock-btn" id="clock-btn" aria-label="Fecha y hora">
+      <span id="clock">--:--</span>
+      <span id="date-mini">--</span>
+    </button>
+  </div>
+</div>
+
+<!-- Pantalla de apagado -->
+<div id="power-overlay">
+  <p id="power-message">Apagando ProWin OS…</p>
+  <button id="power-on-btn">Volver a encender</button>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  const ICONS = {
+    notas:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l3 3v15H6z"/><path d="M15 3v3h3"/><path d="M9 11h6M9 14h6M9 17h4"/></svg>',
+    documentos:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/></svg>',
+    calculadora:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><line x1="8" y1="7" x2="16" y2="7"/><circle cx="8" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="16" cy="12" r="1"/><circle cx="8" cy="16" r="1"/><circle cx="12" cy="16" r="1"/><circle cx="16" cy="16" r="1"/></svg>',
+    configuracion:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 13a7.97 7.97 0 0 0 0-2l2-1.5-2-3.4-2.4 1a8 8 0 0 0-1.7-1L15 3h-4l-.3 2.1a8 8 0 0 0-1.7 1l-2.4-1-2 3.4L6.6 11a7.97 7.97 0 0 0 0 2l-2 1.5 2 3.4 2.4-1a8 8 0 0 0 1.7 1L11 21h4l.3-2.1a8 8 0 0 0 1.7-1l2.4 1 2-3.4z"/></svg>',
+    papelera:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>'
+  };
+  const APP_LABELS = { documentos:'Explorador de archivos', notas:'Notas', calculadora:'Calculadora', configuracion:'Configuración', papelera:'Papelera de reciclaje' };
+  const APP_ORDER = ['documentos','notas','calculadora','configuracion','papelera'];
+  const MAX_ICON = '<svg viewBox="0 0 12 12" width="10" height="10"><rect x="1" y="1" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>';
+  const RESTORE_ICON = '<svg viewBox="0 0 12 12" width="10" height="10"><rect x="3" y="1" width="8" height="8" fill="none" stroke="currentColor" stroke-width="1.2"/><rect x="1" y="3" width="8" height="8" fill="none" stroke="currentColor" stroke-width="1.2"/></svg>';
+
+  const openWindows = {};
+  const prevRect = {};
+  let zTop = 10;
+
+  /* ---------- Reloj ---------- */
+  function tick(){
+    const now = new Date();
+    document.getElementById('clock').textContent = now.toLocaleTimeString('es-DO', { hour:'numeric', minute:'2-digit' });
+    document.getElementById('date-mini').textContent = now.toLocaleDateString('es-DO', { day:'numeric', month:'short' });
+  }
+  tick();
+  setInterval(tick, 15000);
+
+  /* ---------- Construcción de la barra de tareas y el menú Inicio ---------- */
+  function buildTaskbarApps(){
+    const wrap = document.getElementById('taskbar-apps');
+    APP_ORDER.forEach(id => {
+      const btn = document.createElement('button');
+      btn.className = 'tbar-app';
+      btn.id = 'tbar-' + id;
+      btn.setAttribute('aria-label', APP_LABELS[id]);
+      btn.innerHTML = ICONS[id] + '<div class="indicator" id="ind-' + id + '"></div>';
+      btn.addEventListener('click', () => launchOrToggle(id));
+      wrap.appendChild(btn);
+    });
+  }
+  buildTaskbarApps();
+
+  function buildStartGrid(){
+    const grid = document.getElementById('sm-grid');
+    APP_ORDER.forEach(id => {
+      const btn = document.createElement('button');
+      btn.className = 'sm-app';
+      btn.id = 'sm-' + id;
+      btn.innerHTML = '<div class="tile">' + ICONS[id] + '</div><span>' + APP_LABELS[id] + '</span>';
+      btn.addEventListener('click', () => { launchOrToggle(id); closeAllFlyouts(); });
+      grid.appendChild(btn);
+    });
+  }
+  buildStartGrid();
+
+  function updateIndicators(){
+    APP_ORDER.forEach(id => {
+      const ind = document.getElementById('ind-' + id);
+      const win = document.getElementById('win-' + id);
+      const info = openWindows[id];
+      ind.classList.remove('open','active');
+      if(info){
+        ind.classList.add('open');
+        if(win.style.display !== 'none' && isTopWindow(id)) ind.classList.add('active');
+      }
+    });
+  }
+
+  /* ---------- Gestión de ventanas ---------- */
+  function positionWindow(win){
+    if(window.innerWidth < 640){
+      win.style.left = '4vw';
+      win.style.top = '20px';
+    } else {
+      const count = Object.keys(openWindows).length;
+      win.style.left = (100 + count*30) + 'px';
+      win.style.top = (56 + count*28) + 'px';
+    }
+  }
+
+  function focusWindow(id){
+    zTop++;
+    document.getElementById('win-' + id).style.zIndex = zTop;
+    updateIndicators();
+  }
+
+  function isTopWindow(id){
+    let maxZ = -1, topId = null;
+    Object.keys(openWindows).forEach(otherId => {
+      const w = document.getElementById('win-' + otherId);
+      if(w.style.display !== 'none'){
+        const z = parseInt(w.style.zIndex || '0', 10);
+        if(z > maxZ){ maxZ = z; topId = otherId; }
+      }
+    });
+    return topId === id;
+  }
+
+  function launchOrToggle(id){
+    const info = openWindows[id];
+    const win = document.getElementById('win-' + id);
+    if(!info || win.style.display === 'none'){
+      if(!info){ openWindows[id] = { minimized:false }; positionWindow(win); win.classList.add('opening'); setTimeout(()=>win.classList.remove('opening'),220); }
+      else { info.minimized = false; }
+      win.style.display = 'flex';
+      focusWindow(id);
+    } else if(isTopWindow(id)){
+      minimizeApp(id);
+    } else {
+      focusWindow(id);
+    }
+  }
+
+  function closeApp(id){
+    const win = document.getElementById('win-' + id);
+    win.style.display = 'none';
+    win.classList.remove('maximized');
+    delete openWindows[id];
+    updateIndicators();
+  }
+
+  function minimizeApp(id){
+    const win = document.getElementById('win-' + id);
+    win.style.display = 'none';
+    if(openWindows[id]) openWindows[id].minimized = true;
+    updateIndicators();
+  }
+
+  function toggleMaximize(id){
+    const win = document.getElementById('win-' + id);
+    const btn = document.getElementById('max-' + id);
+    if(win.classList.contains('maximized')){
+      const r = prevRect[id] || {};
+      win.style.left = r.left || '110px';
+      win.style.top = r.top || '60px';
+      win.style.width = r.width || '';
+      win.style.height = '';
+      win.classList.remove('maximized');
+      btn.innerHTML = MAX_ICON;
+    } else {
+      prevRect[id] = { left:win.style.left, top:win.style.top, width:win.style.width };
+      win.style.left = '10px';
+      win.style.top = '10px';
+      win.style.width = 'calc(100vw - 20px)';
+      win.style.height = 'calc(100vh - 74px)';
+      win.classList.add('maximized');
+      btn.innerHTML = RESTORE_ICON;
+    }
+    focusWindow(id);
+  }
+
+  document.getElementById('icon-notas').addEventListener('click', () => launchOrToggle('notas'));
+  document.getElementById('icon-documentos').addEventListener('click', () => launchOrToggle('documentos'));
+  document.getElementById('icon-papelera').addEventListener('click', () => launchOrToggle('papelera'));
+
+  document.querySelectorAll('[data-action="close"]').forEach(b => b.addEventListener('click', () => closeApp(b.dataset.win)));
+  document.querySelectorAll('[data-action="min"]').forEach(b => b.addEventListener('click', () => minimizeApp(b.dataset.win)));
+  document.querySelectorAll('[data-action="max"]').forEach(b => b.addEventListener('click', () => toggleMaximize(b.dataset.win)));
+
+  document.querySelectorAll('.window').forEach(win => {
+    win.addEventListener('mousedown', () => focusWindow(win.id.replace('win-', '')));
+    win.addEventListener('touchstart', () => focusWindow(win.id.replace('win-', '')), { passive:true });
+  });
+
+  document.querySelectorAll('.title-bar').forEach(bar => {
+    bar.addEventListener('dblclick', () => toggleMaximize(bar.dataset.win));
+  });
+
+  /* ---------- Arrastrar ventanas ---------- */
+  function makeDraggable(win, handle){
+    let dragging = false, sx = 0, sy = 0, ox = 0, oy = 0;
+    function start(x, y){
+      if(win.classList.contains('maximized')) return;
+      dragging = true; sx = x; sy = y;
+      const r = win.getBoundingClientRect();
+      ox = r.left; oy = r.top;
+      focusWindow(win.id.replace('win-', ''));
+    }
+    function move(x, y){
+      if(!dragging) return;
+      let nx = ox + (x - sx);
+      let ny = oy + (y - sy);
+      const maxX = window.innerWidth - win.offsetWidth - 4;
+      const maxY = window.innerHeight - 74 - win.offsetHeight;
+      nx = Math.max(4, Math.min(nx, Math.max(4, maxX)));
+      ny = Math.max(4, Math.min(ny, Math.max(4, maxY)));
+      win.style.left = nx + 'px';
+      win.style.top = ny + 'px';
+    }
+    function end(){ dragging = false; }
+    handle.addEventListener('mousedown', e => { start(e.clientX, e.clientY); e.preventDefault(); });
+    window.addEventListener('mousemove', e => move(e.clientX, e.clientY));
+    window.addEventListener('mouseup', end);
+    handle.addEventListener('touchstart', e => { const t = e.touches[0]; start(t.clientX, t.clientY); }, { passive:true });
+    window.addEventListener('touchmove', e => { if(dragging){ const t = e.touches[0]; move(t.clientX, t.clientY); } }, { passive:true });
+    window.addEventListener('touchend', end);
+  }
+  document.querySelectorAll('.title-bar').forEach(bar => makeDraggable(bar.closest('.window'), bar));
+
+  window.addEventListener('keydown', e => {
+    if(e.key === 'Escape'){
+      closeAllFlyouts();
+      let topId = null, maxZ = -1;
+      Object.keys(openWindows).forEach(id => {
+        const w = document.getElementById('win-' + id);
+        if(w.style.display !== 'none'){
+          const z = parseInt(w.style.zIndex || '0', 10);
+          if(z > maxZ){ maxZ = z; topId = id; }
+        }
+      });
+      if(topId) minimizeApp(topId);
+    }
+  });
+
+  /* ---------- Paneles flotantes (Inicio, config. rápida, calendario, contextual) ---------- */
+  const startMenu = document.getElementById('start-menu');
+  const trayFlyout = document.getElementById('tray-flyout');
+  const calFlyout = document.getElementById('calendar-flyout');
+  const contextMenu = document.getElementById('context-menu');
+  const powerPopup = document.getElementById('power-popup');
+
+  function closeAllFlyouts(){
+    startMenu.classList.remove('open');
+    trayFlyout.classList.remove('open');
+    calFlyout.classList.remove('open');
+    contextMenu.classList.remove('open');
+    powerPopup.classList.remove('open');
+    document.getElementById('start-btn').setAttribute('aria-expanded','false');
+    document.getElementById('power-btn').setAttribute('aria-expanded','false');
+  }
+
+  document.getElementById('start-btn').addEventListener('click', e => {
+    e.stopPropagation();
+    const willOpen = !startMenu.classList.contains('open');
+    closeAllFlyouts();
+    startMenu.classList.toggle('open', willOpen);
+    document.getElementById('start-btn').setAttribute('aria-expanded', String(willOpen));
+    if(willOpen){ document.getElementById('start-search').value=''; filterStartApps(''); document.getElementById('start-search').focus(); }
+  });
+  document.getElementById('search-btn').addEventListener('click', e => {
+    e.stopPropagation();
+    closeAllFlyouts();
+    startMenu.classList.add('open');
+    document.getElementById('start-search').focus();
+  });
+
+  function buildCalendar(){
+    const now = new Date();
+    document.getElementById('cal-heading').textContent = now.toLocaleDateString('es-DO', { weekday:'long', day:'numeric', month:'long' });
+    const grid = document.getElementById('cal-grid');
+    grid.innerHTML = '';
+    ['Do','Lu','Ma','Mi','Ju','Vi','Sa'].forEach(d => {
+      const el = document.createElement('div'); el.className='dow'; el.textContent = d; grid.appendChild(el);
+    });
+    const year = now.getFullYear(), month = now.getMonth();
+    const firstDay = new Date(year, month, 1).getDay();
+    const daysInMonth = new Date(year, month+1, 0).getDate();
+    for(let i=0;i<firstDay;i++){ grid.appendChild(document.createElement('div')); }
+    for(let d=1; d<=daysInMonth; d++){
+      const el = document.createElement('div');
+      el.className = 'day' + (d === now.getDate() ? ' today' : '');
+      el.textContent = d;
+      grid.appendChild(el);
+    }
+  }
+
+  document.getElementById('tray-btn').addEventListener('click', e => {
+    e.stopPropagation();
+    const willOpen = !trayFlyout.classList.contains('open');
+    closeAllFlyouts();
+    trayFlyout.classList.toggle('open', willOpen);
+  });
+  document.getElementById('clock-btn').addEventListener('click', e => {
+    e.stopPropagation();
+    const willOpen = !calFlyout.classList.contains('open');
+    closeAllFlyouts();
+    if(willOpen){ buildCalendar(); calFlyout.classList.add('open'); }
+  });
+
+  document.addEventListener('click', e => {
+    const insideAny = startMenu.contains(e.target) || trayFlyout.contains(e.target) || calFlyout.contains(e.target) ||
+      contextMenu.contains(e.target) || e.target.closest('#start-btn') || e.target.closest('#search-btn') ||
+      e.target.closest('#tray-btn') || e.target.closest('#clock-btn');
+    if(!insideAny) closeAllFlyouts();
+  });
+
+  /* Búsqueda en el menú Inicio */
+  function filterStartApps(term){
+    const t = term.trim().toLowerCase();
+    let anyVisible = false;
+    APP_ORDER.forEach(id => {
+      const el = document.getElementById('sm-' + id);
+      const match = APP_LABELS[id].toLowerCase().includes(t);
+      el.classList.toggle('hidden', !match);
+      if(match) anyVisible = true;
+    });
+    let empty = document.getElementById('sm-empty-msg');
+    if(!anyVisible){
+      if(!empty){ empty = document.createElement('div'); empty.id='sm-empty-msg'; empty.className='sm-empty'; empty.textContent='No se encontraron aplicaciones.'; document.getElementById('sm-grid').appendChild(empty); }
+    } else if(empty){ empty.remove(); }
+  }
+  document.getElementById('start-search').addEventListener('input', e => filterStartApps(e.target.value));
+
+  /* ---------- Configuración rápida ---------- */
+  const wifiToggle = document.getElementById('wifi-toggle');
+  wifiToggle.addEventListener('click', () => {
+    const on = wifiToggle.textContent === 'Activado';
+    wifiToggle.textContent = on ? 'Desactivado' : 'Activado';
+    wifiToggle.classList.toggle('off', on);
+  });
+  document.getElementById('volume-range').addEventListener('input', () => {});
+  document.getElementById('brightness-range').addEventListener('input', e => {
+    document.getElementById('desktop').style.filter = 'brightness(' + (e.target.value/100) + ')';
+  });
+
+  /* ---------- Menú de energía ---------- */
+  const powerBtn = document.getElementById('power-btn');
+  powerBtn.addEventListener('click', e => {
+    e.stopPropagation();
+    const willOpen = !powerPopup.classList.contains('open');
+    powerPopup.classList.toggle('open', willOpen);
+    powerBtn.setAttribute('aria-expanded', String(willOpen));
+  });
+
+  function showPowerOverlay(message, showButton){
+    const overlay = document.getElementById('power-overlay');
+    document.getElementById('power-message').textContent = message;
+    document.getElementById('power-on-btn').style.display = showButton ? 'inline-block' : 'none';
+    overlay.classList.add('show');
+    closeAllFlyouts();
+  }
+  function hidePowerOverlay(){ document.getElementById('power-overlay').classList.remove('show'); }
+
+  document.getElementById('power-sleep').addEventListener('click', () => {
+    showPowerOverlay('Suspendiendo…', false);
+    setTimeout(hidePowerOverlay, 900);
+  });
+  document.getElementById('power-restart').addEventListener('click', () => {
+    showPowerOverlay('Reiniciando ProWin OS…', false);
+    setTimeout(() => {
+      APP_ORDER.forEach(id => closeApp(id));
+      hidePowerOverlay();
+    }, 1400);
+  });
+  document.getElementById('power-off').addEventListener('click', () => {
+    showPowerOverlay('Apagando ProWin OS…\n\nYa es seguro apagar el equipo.', true);
+  });
+  document.getElementById('power-on-btn').addEventListener('click', hidePowerOverlay);
+
+  /* ---------- Menú contextual del escritorio ---------- */
+  const desktopEl = document.getElementById('desktop');
+  desktopEl.addEventListener('contextmenu', e => {
+    if(e.target.closest('.window') || e.target.closest('.icon')) return;
+    e.preventDefault();
+    closeAllFlyouts();
+    const menuWidth = 220, menuHeight = 150;
+    const x = Math.min(e.clientX, window.innerWidth - menuWidth - 8);
+    const y = Math.min(e.clientY, window.innerHeight - menuHeight - 8);
+    contextMenu.style.left = x + 'px';
+    contextMenu.style.top = y + 'px';
+    contextMenu.classList.add('open');
+  });
+  document.getElementById('ctx-refresh').addEventListener('click', () => {
+    contextMenu.classList.remove('open');
+    const icons = document.getElementById('icons');
+    icons.classList.add('flash');
+    setTimeout(() => icons.classList.remove('flash'), 300);
+  });
+  document.getElementById('ctx-personalize').addEventListener('click', () => {
+    contextMenu.classList.remove('open');
+    launchOrToggle('configuracion');
+  });
+  document.getElementById('ctx-newfile').addEventListener('click', () => {
+    contextMenu.classList.remove('open');
+    addNewTextFile();
+  });
+
+  /* ---------- Documentos (sistema de archivos de ejemplo) ---------- */
+  const ICON_FOLDER = ICONS.documentos;
+  const ICON_FILE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M9 12h6M9 15h6M9 18h3"/></svg>';
+  const ICON_IMAGE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="14" rx="2"/><circle cx="9" cy="10" r="1.4"/><path d="M5 17l5-5 3 3 2-2 4 4"/></svg>';
+
+  const fsRoot = {
+    name:'Documentos', type:'folder', children:[
+      { name:'Recetas', type:'folder', children:[
+        { name:'Sancocho.txt', type:'file', content:'7 tipos de carne, yuca, plátano, ñame y auyama. A fuego lento toda la tarde.' },
+        { name:'Mangú.txt', type:'file', content:'Plátanos verdes hervidos y majados, con cebolla encurtida por encima.' }
+      ]},
+      { name:'Fotos', type:'folder', children:[
+        { name:'Malecón.png', type:'image', color:'#7FA8C9' },
+        { name:'Familia.png', type:'image', color:'#D9A05B' }
+      ]},
+      { name:'Ideas.txt', type:'file', content:'Cosas por probar: aprender a tocar güira, organizar el clóset, llamar a mamá.' }
+    ]
+  };
+  let currentPath = [fsRoot];
+
+  function renderDocs(){
+    const folder = currentPath[currentPath.length - 1];
+    const bc = document.getElementById('breadcrumb');
+    bc.innerHTML = '';
+    currentPath.forEach((f, i) => {
+      const b = document.createElement('button');
+      b.textContent = f.name;
+      if(i === currentPath.length - 1){ b.disabled = true; }
+      else { b.addEventListener('click', () => { currentPath = currentPath.slice(0, i + 1); renderDocs(); }); }
+      bc.appendChild(b);
+      if(i < currentPath.length - 1){ const sep = document.createElement('span'); sep.textContent = ' / '; bc.appendChild(sep); }
+    });
+
+    const grid = document.getElementById('file-grid');
+    grid.innerHTML = '';
+    document.getElementById('doc-preview').classList.remove('open');
+
+    folder.children.forEach(item => {
+      const btn = document.createElement('button');
+      btn.className = 'file-item';
+      const icon = item.type === 'folder' ? ICON_FOLDER : item.type === 'image' ? ICON_IMAGE : ICON_FILE;
+      btn.innerHTML = '<div class="file-tile">' + icon + '</div><span>' + item.name + '</span>';
+      btn.setAttribute('aria-label', (item.type === 'folder' ? 'Carpeta ' : 'Archivo ') + item.name);
+      btn.addEventListener('click', () => {
+        if(item.type === 'folder'){ currentPath.push(item); renderDocs(); }
+        else { showPreview(item); }
+      });
+      grid.appendChild(btn);
+    });
+  }
+
+  function showPreview(item){
+    const p = document.getElementById('doc-preview');
+    if(item.type === 'image'){
+      p.innerHTML = '<div style="width:100%;height:70px;border-radius:10px;background:' + item.color + ';border:1px solid rgba(255,255,255,0.5);"></div><p style="margin:8px 0 0;">' + item.name + ' — vista previa simulada.</p>';
+    } else {
+      p.innerHTML = '<strong>' + item.name + '</strong><p style="white-space:pre-wrap;margin:6px 0 0;">' + item.content + '</p>';
+    }
+    p.classList.add('open');
+  }
+
+  function addNewTextFile(){
+    let base = 'Nuevo documento de texto', name = base + '.txt', n = 2;
+    const names = fsRoot.children.map(c => c.name);
+    while(names.includes(name)){ name = base + ' (' + n + ').txt'; n++; }
+    fsRoot.children.push({ name, type:'file', content:'' });
+    if(currentPath.length === 1 && openWindows.documentos){ renderDocs(); }
+  }
+
+  renderDocs();
+
+  /* ---------- Calculadora ---------- */
+  let calcExpr = '';
+  document.getElementById('calc-grid').addEventListener('click', e => {
+    const btn = e.target.closest('button');
+    if(!btn) return;
+    const val = btn.dataset.val;
+    const display = document.getElementById('calc-display');
+    if(val === 'C'){ calcExpr = ''; display.value = '0'; return; }
+    if(val === '⌫'){ calcExpr = calcExpr.slice(0, -1); display.value = calcExpr || '0'; return; }
+    if(val === '='){
+      try{
+        if(!/^[0-9+\-*/.%()\s]+$/.test(calcExpr)) throw new Error('invalid');
+        const result = Function('"use strict";return (' + calcExpr + ')')();
+        display.value = String(result);
+        calcExpr = String(result);
+      }catch(err){ display.value = 'Error'; calcExpr = ''; }
+      return;
+    }
+    calcExpr += val;
+    display.value = calcExpr;
+  });
+
+  /* ---------- Configuración: acento, animación, contraste ---------- */
+  const ACCENTS = ['#6C5CE7','#0A84FF','#FF5C87','#2FD1C6','#FFB800'];
+  const swWrap = document.getElementById('accent-swatches');
+  ACCENTS.forEach((color, i) => {
+    const b = document.createElement('button');
+    b.className = 'swatch' + (i === 0 ? ' selected' : '');
+    b.style.background = color;
+    b.setAttribute('aria-label', 'Color de acento ' + color);
+    b.addEventListener('click', () => {
+      document.documentElement.style.setProperty('--accent', color);
+      document.documentElement.style.setProperty('--accent-soft', color + '33');
+      swWrap.querySelectorAll('.swatch').forEach(s => s.classList.remove('selected'));
+      b.classList.add('selected');
+    });
+    swWrap.appendChild(b);
+  });
+
+  document.getElementById('toggle-anim').addEventListener('change', e => {
+    document.getElementById('desktop').classList.toggle('no-anim', !e.target.checked);
+  });
+  document.getElementById('toggle-contrast').addEventListener('change', e => {
+    document.body.classList.toggle('high-contrast', e.target.checked);
+  });
+
+})();
+</script>
+</body>
+</html>
